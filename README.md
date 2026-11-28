@@ -1,2 +1,71 @@
 # nvim-llm
-Nvim plugin for LLMs integration, both cloud and local
+
+Neovim plugin allowing to 
+
+## Prérequis
+- Neovim 0.9+
+- Python 3.12+
+- `openai` and `anthropic` Python packages
+- `pytest` to run the tests
+
+## Installation with lazy.nvim
+
+```lua
+{
+	"Aurghnost/nvim-llm.git"
+	name = "nvim-llm",
+	config = function()
+		require("nvim-llm").setup({
+
+		})
+	end,
+}
+```
+
+## Commands
+- `:LLMStart` : starts the Python server backend
+- `:LLMStop` : stops the Python server backend
+- `:LLMPing` : check the server connection
+- `:LLMEcho text` : returns the `text` input
+- `:LLMDoc code` : returns a documented version of the `code` input
+- `:LLMComplete code` : returns a completion code of the `code` input
+- `:LLMRefacto code` : returns a refactored version of the `code` input
+
+## Running the backend only
+
+```bash
+uv run -m python.nvim_llm.server
+```
+
+## Running Python tests
+
+```bash
+python -m pip install pytest
+pytest
+```
+
+# Configuration
+
+Configuring to use OpenAI API:
+```lua
+
+local config = require("nvim-llm.config")
+config.setup({
+    api = {
+        provider = config.API.OPENAI,
+        model = "local-model",
+    },
+})
+```
+Configuring to use Anthropic API:
+```lua
+
+local config = require("nvim-llm.config")
+config.setup({
+    api = {
+        provider = config.API.ANTHROPIC,
+        model = "local-model"
+    },
+})
+```
+
