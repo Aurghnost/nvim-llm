@@ -1,0 +1,8 @@
+Additional instructions:
+{instructions_user or "None"}
+Code to refactor:
+<code>
+{code}
+</code>
+
+Return the complete refactored code.

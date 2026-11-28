@@ -1,0 +1,6 @@
+Code to document:
+<code>
+{code}
+</code>
+
+Return the complete code with its documentation.
