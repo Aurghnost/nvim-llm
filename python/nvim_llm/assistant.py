@@ -89,4 +89,4 @@ class CodeAssistant:
 
     async def close(self):
         """Free the HTTP ressources"""
-        await self.llm.close()
+        self.llm.close()
