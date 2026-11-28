@@ -1,6 +1,6 @@
 # nvim-llm
 
-Neovim plugin allowing to 
+Neovim plugin allowing to interact with code assistant through a Python backend to LLM's API.
 
 ## Prérequis
 - Neovim 0.9+
