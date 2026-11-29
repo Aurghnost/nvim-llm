@@ -1,26 +1,6 @@
 M = {}
 
-M.STATUS = {
-	OK = "ok",
-	ERROR = "error",
-}
-
-function M.ignore(response)
-	if response.status == M.STATUS.ERROR then
-		vim.notify("Backend error: " .. response.result.message, vim.log.levels.ERROR)
-	end
-end
-
-function M.notify(response)
-	if response.status == M.STATUS.ERROR then
-		vim.notify("Backend error: " .. response.result.message, vim.log.levels.ERROR)
-		return
-	end
-
-	local result = response.result or {}
-	local message = result.text or result.status or vim.inspect(result)
-	vim.notify(tostring(message), vim.log.levels.INFO, { title = "nvim-llm" })
-end
+local callbacks_generic = require("nvim-llm.callbacks.generic")
 
 local function selection_replacement(replacement_lines)
 	local start_pos = vim.fn.getpos("'<")
@@ -43,8 +23,7 @@ local function selection_replacement(replacement_lines)
 end
 
 function M.selection_replacement(response)
-	if response.status == M.STATUS.ERROR then
-		vim.notify("Backend error: " .. response.result.message, vim.log.levels.ERROR)
+	if callbacks_generic.error_handler(response) then
 		return
 	end
 

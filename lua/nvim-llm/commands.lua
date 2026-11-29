@@ -1,8 +1,11 @@
 local M = {}
 
-local client = require("nvim-llm.core.client")
-local callbacks = require("nvim-llm.core.callbacks")
+local client = require("nvim-llm.client")
+
+local callbacks_generic = require("nvim-llm.callbacks.generic")
+local callbacks_replace = require("nvim-llm.callbacks.replace")
 local config = require("nvim-llm.config").get()
+local window = require("nvim-llm.ui.window")
 
 function M.register()
 	vim.api.nvim_create_user_command("LLMStart", function()
@@ -14,6 +17,7 @@ function M.register()
 				vim.log.levels.INFO,
 				{ title = "nvim-llm" }
 			)
+			window.open()
 		else
 			vim.notify(tostring(err), vim.log.levels.ERROR, { title = "nvim-llm" })
 		end
@@ -24,27 +28,28 @@ function M.register()
 
 	vim.api.nvim_create_user_command("LLMStop", function()
 		client.stop()
+		window.close()
 		vim.notify("Python backend stopped", vim.log.levels.INFO, { title = "nvim-llm" })
 	end, {})
 
 	vim.api.nvim_create_user_command("LLMPing", function()
-		client.request("ping", nil, callbacks.notify)
+		client.request("ping", nil, callbacks_generic.notify)
 	end, {})
 
 	vim.api.nvim_create_user_command("LLMEcho", function(opts)
-		client.request("echo", { text = opts.args }, callbacks.notify)
+		client.request("echo", { text = opts.args }, callbacks_generic.notify)
 	end, { nargs = "+" })
 
 	vim.api.nvim_create_user_command("LLMDoc", function(opts)
-		client.request_on_selection("doc", { options = opts.args }, callbacks.selection_replacement)
+		client.request_on_selection("doc", { options = opts.args }, callbacks_replace.selection_replacement)
 	end, { range = "%" })
 
 	vim.api.nvim_create_user_command("LLMComplete", function(opts)
-		client.request_on_selection("complete", { options = opts.args }, callbacks.ignore)
+		client.request_on_selection("complete", { options = opts.args }, callbacks_generic.ignore)
 	end, { range = "%" })
 
 	vim.api.nvim_create_user_command("LLMRefacto", function(opts)
-		client.request_on_selection("refacto", { options = opts.args }, callbacks.selection_replacement)
+		client.request_on_selection("refacto", { options = opts.args }, callbacks_replace.selection_replacement)
 	end, { range = "%" })
 
 	if config.keymaps and config.keymaps.ping then

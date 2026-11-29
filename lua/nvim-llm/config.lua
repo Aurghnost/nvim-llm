@@ -22,6 +22,11 @@ M.defaults = {
 		style = "google",
 	},
 
+	chat_win = {
+		width = 50,
+		input_height = 3,
+	},
+
 	keymaps = { ping = "<leader>lp" },
 }
 

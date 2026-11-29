@@ -1,29 +1,33 @@
 local M = {}
 
+M.STATUS = {
+	OK = "ok",
+	ERROR = "error",
+}
 -- local uv = vim.uv or vim.loop
 
 -- Déterminer automatiquement la racine du plugin.
 local config = require("nvim-llm.config").get()
 local source = debug.getinfo(1, "S").source:sub(2)
 local lua_dir = vim.fn.fnamemodify(source, ":p:h:h")
-local plugin_root = vim.fn.fnamemodify(lua_dir, ":h:h")
+local plugin_root = vim.fn.fnamemodify(lua_dir, ":h")
 local python_dir = plugin_root .. "/python"
 local backend = python_dir .. "/server.py"
 
 -- local venv_python = python_dir .. "/.venv/bin/python"
 
+local next_id = 0
 local python_job = nil
 local bootstrap_job = nil
 
 local state = "stopped"
-local next_id = 0
 
 local pending = {}
 local queue = {}
 local stdout_buffer = ""
 
 -- Afficher les erreurs dans Neovim.
-local function notify(message, level)
+function M.notify(message, level)
 	vim.schedule(function()
 		vim.notify("[nvim-llm] " .. message, level or vim.log.levels.INFO)
 	end)
@@ -31,6 +35,80 @@ end
 
 function M.configure() end
 
+local function bootstrap_environment()
+	if state ~= "stopped" then
+		return
+	end
+
+	state = "bootstrapping"
+
+	local uv_bin = config.uv
+
+	if uv_bin == "" then
+		state = "stopped"
+
+		M.notify("UV not found. Please install Astral UV.", vim.log.levels.ERROR)
+
+		return
+	end
+
+	bootstrap_job = vim.fn.jobstart({
+		uv_bin,
+		"sync",
+		"--locked",
+		"--project",
+		python_dir,
+	}, {
+		cwd = python_dir,
+
+		stdout_buffered = true,
+		stderr_buffered = true,
+
+		on_stdout = function(_, data)
+			for _, line in ipairs(data or {}) do
+				if line ~= "" then
+					M.notify(line)
+				end
+			end
+		end,
+
+		on_stderr = function(_, data)
+			for _, line in ipairs(data or {}) do
+				if line ~= "" then
+					M.notify(line, vim.log.levels.WARN)
+				end
+			end
+		end,
+
+		on_exit = function(_, code, _)
+			bootstrap_job = nil
+
+			if code ~= 0 then
+				state = "stopped"
+
+				M.notify("UV synchronization failed", vim.log.levels.ERROR)
+
+				local requests = queue
+				queue = {}
+
+				for _, item in ipairs(requests) do
+					pending[item.request.id] = nil
+				end
+
+				return
+			end
+
+			M.start_backend()
+		end,
+	})
+
+	if bootstrap_job <= 0 then
+		bootstrap_job = nil
+		state = "stopped"
+
+		M.notify("Unable to start UV", vim.log.levels.ERROR)
+	end
+end
 -- Envoyer une requête au processus Python.
 local function send_request(request)
 	if not python_job then
@@ -53,7 +131,7 @@ local function handle_response(line)
 	local ok, response = pcall(vim.json.decode, line)
 
 	if not ok then
-		notify("Invalid JSON from Python: " .. line, vim.log.levels.ERROR)
+		M.notify("Invalid JSON from Python: " .. line, vim.log.levels.ERROR)
 		return
 	end
 
@@ -103,7 +181,7 @@ local function flush_queue()
 	for _, item in ipairs(requests) do
 		if not send_request(item.request) then
 			pending[item.request.id] = nil
-			notify("Unable to write to Python stdin", vim.log.levels.ERROR)
+			M.notify("Unable to write to Python stdin", vim.log.levels.ERROR)
 		end
 	end
 end
@@ -133,7 +211,7 @@ function M.start_backend()
 			if data and #data > 0 then
 				local message = table.concat(data, "\n")
 				if message ~= "" then
-					notify(message, vim.log.levels.WARN)
+					M.notify(message, vim.log.levels.WARN)
 				end
 			end
 		end,
@@ -146,7 +224,7 @@ function M.start_backend()
 			end
 
 			if code ~= 0 then
-				notify("Python backend exited with code " .. code, vim.log.levels.ERROR)
+				M.notify("Python backend exited with code " .. code, vim.log.levels.ERROR)
 			end
 		end,
 	})
@@ -155,7 +233,7 @@ function M.start_backend()
 		python_job = nil
 		state = "stopped"
 
-		notify("Unable to start Python backend", vim.log.levels.ERROR)
+		M.notify("Unable to start Python backend", vim.log.levels.ERROR)
 
 		return
 	end
@@ -164,84 +242,9 @@ function M.start_backend()
 
 	flush_queue()
 
-	notify("Python backend started")
+	M.notify("Python backend started")
 
 	return python_job
-end
-
-local function bootstrap_environment()
-	if state ~= "stopped" then
-		return
-	end
-
-	state = "bootstrapping"
-
-	local uv_bin = config.uv
-
-	if uv_bin == "" then
-		state = "stopped"
-
-		notify("UV not found. Please install Astral UV.", vim.log.levels.ERROR)
-
-		return
-	end
-
-	bootstrap_job = vim.fn.jobstart({
-		uv_bin,
-		"sync",
-		"--locked",
-		"--project",
-		python_dir,
-	}, {
-		cwd = python_dir,
-
-		stdout_buffered = true,
-		stderr_buffered = true,
-
-		on_stdout = function(_, data)
-			for _, line in ipairs(data or {}) do
-				if line ~= "" then
-					notify(line)
-				end
-			end
-		end,
-
-		on_stderr = function(_, data)
-			for _, line in ipairs(data or {}) do
-				if line ~= "" then
-					notify(line, vim.log.levels.WARN)
-				end
-			end
-		end,
-
-		on_exit = function(_, code, _)
-			bootstrap_job = nil
-
-			if code ~= 0 then
-				state = "stopped"
-
-				notify("UV synchronization failed", vim.log.levels.ERROR)
-
-				local requests = queue
-				queue = {}
-
-				for _, item in ipairs(requests) do
-					pending[item.request.id] = nil
-				end
-
-				return
-			end
-
-			M.start_backend()
-		end,
-	})
-
-	if bootstrap_job <= 0 then
-		bootstrap_job = nil
-		state = "stopped"
-
-		notify("Unable to start UV", vim.log.levels.ERROR)
-	end
 end
 
 function M.request_on_selection(method, params, callback)
@@ -281,7 +284,7 @@ function M.request(method, params, callback)
 	if state == "running" then
 		if not send_request(request) then
 			pending[request.id] = nil
-			notify("Unable to write to Python stdin", vim.log.levels.ERROR)
+			M.notify("Unable to write to Python stdin", vim.log.levels.ERROR)
 		end
 
 		return request.id
@@ -298,7 +301,6 @@ function M.request(method, params, callback)
 
 	return request.id
 end
-
 -- Arrêter proprement le processus.
 function M.stop()
 	if bootstrap_job then
