@@ -3,6 +3,8 @@ from typing import Any
 import json
 
 class ResponseStatus(str, Enum):
+    """Enum to represent status codes."""
+    
     OK = "ok"
     ERROR = "error"
 
@@ -58,5 +60,7 @@ class Response:
         result = {"message": message}
         if details:
             result["details"] = details
+        else:
+            result["details"] = {}
 
         return cls(request_id, ResponseStatus.ERROR, result)
