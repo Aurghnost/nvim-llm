@@ -1,3 +1,8 @@
+**DISCLAIMER : 
+- STILL IN DEVELOPMENT, LACKS A LOT OF FEATURES
+- MOSTLY A TOY LEARNING PROJECT
+**
+
 # nvim-llm
 
 Neovim plugin allowing to interact with code assistant through a Python backend to LLM's API.
