@@ -22,7 +22,7 @@ class OpenAILLM(base.BaseLLM):
         Send a request through an asynchronous OpenAI API and returns the result.
         """
 
-        response = self.client.responses.create(
+        response = await self.client.responses.create(
             model=self.model,
             instructions=instructions,
             input=content,

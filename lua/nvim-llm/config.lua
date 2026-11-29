@@ -17,6 +17,11 @@ M.defaults = {
 		api_key = "no-key-required",
 		base_url = "localhost:9931",
 	},
+
+	assistant = {
+		style = "google",
+	},
+
 	keymaps = { ping = "<leader>lp" },
 }
 

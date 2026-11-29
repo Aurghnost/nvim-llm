@@ -52,7 +52,7 @@ The Lua client sends requests to the Python server using the following structure
 
 ```json
 {
-  "id": "unique_request_id",
+  "id": unique_request_id,
   "method": "method_name",
   "params": {}
 }
@@ -62,17 +62,11 @@ Fields:
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | String | Unique identifier for the request. |
+| `id` | Number | Unique identifier for the request. |
 | `method` | String | Name of the method to execute on the server. |
 | `params` | Object | JSON object containing the method parameters. |
 
 Each request must have a unique ID so that its corresponding response can be identified, even when multiple requests are processed concurrently.
-
-#### Methods 
-
-**ping**: no parameters, check server connection health 
-
-**echo**: ask the server to send back input parameters as result 
 
 ### Response format
 
@@ -80,8 +74,8 @@ The Python server sends a response corresponding to each request:
 
 ```json
 {
-  "id": "unique_request_id",
-  "status": "OK",
+  "id": unique_request_id,
+  "status": "ok",
   "result": {}
 }
 ```
@@ -90,35 +84,60 @@ Fields:
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | String | ID of the original request. |
-| `status` | String | Execution status: `OK` or `error`. |
+| `id` | Number | ID of the original request. |
+| `status` | String | Execution status: `ok` or `error`. |
 | `result` | Object | JSON object containing the result or error details. |
 
 The response must preserve the ID of the original request, allowing the client to match responses to their corresponding requests.
+
+## Methods 
+
+### Ping
+
+**Method name:** "ping"
+**Parameters:** empty dict
+
+**Description:** check server connection health 
+
+### Echo
+
+**Method name:** "echo"
+**Parameters:** any dict
+
+**Description:** ask the server to send back input parameters as result 
+
+### Doc
+
+**Method name:** "doc"
+**Parameters:** dict with `code:str`, `language:str` and `style:str` entries 
+
+**Description:** ask the server for a documented version of `code` in the language `language` with style `style`.
+Resulting code is provided in a `text` entry in the response's result JSON
+
+### Refactoring
+
+**Method name:** "refacto"
+**Parameters:** dict with `code:str` and `language:str` entries 
+
+**Description:** ask the server for a refactored version of `code` in the language `language`.
+Resulting code is provided in a `text` entry in the response's result JSON
 
 ## Asynchronous Request Handling
 
 Both the Lua client and Python server operate asynchronously.
 
-This means:
-
-- The client can send multiple requests without waiting for each response before sending the next one.
-- The server can process multiple requests asynchronously.
-- Responses can arrive in a different order than requests were sent.
-- The client uses request IDs to associate each response with its original request.
-
 For example, the client may send two requests:
 
 ```jsonl
-{"id":"req_1","method":"get_data","params":{}}
-{"id":"req_2","method":"update_data","params":{"value":42}}
+{"id":1,"method":"ping","params":{}}
+{"id":2,"method":"echo","params":{"value":42}}
 ```
 
 The server may return the responses in reverse order:
 
 ```jsonl
-{"id":"req_2","status":"OK","result":{}}
-{"id":"req_1","status":"OK","result":{"data":"example"}}
+{"id":2,"status":"ok","result":{"value":42}}
+{"id":1,"status":"ok","result":{}}
 ```
 
 The client must therefore rely on request IDs rather than message ordering.
@@ -129,10 +148,11 @@ If a request cannot be processed successfully, the server responds with:
 
 ```json
 {
-  "id": "unique_request_id",
+  "id": unique_request_id,
   "status": "error",
   "result": {
-    "message": "An error occurred while processing the request."
+    "message": "Error message",
+	"details": "Optional JSON object communicating more information about the error"
   }
 }
 ```

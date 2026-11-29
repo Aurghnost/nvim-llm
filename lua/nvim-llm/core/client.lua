@@ -245,14 +245,23 @@ local function bootstrap_environment()
 end
 
 function M.request_on_selection(method, params, callback)
-	local start_line = vim.fn.line("'<")
-	local end_line = vim.fn.line("'>")
+	local start_pos = vim.fn.getpos("'<")
+	local end_pos = vim.fn.getpos("'>")
 
-	local lines = vim.api.nvim_buf_get_lines(0, start_line - 1, end_line, false)
+	local lines = vim.api.nvim_buf_get_text(0, start_pos[2] - 1, start_pos[3] - 1, end_pos[2] - 1, end_pos[3], {})
 
 	local code = table.concat(lines, "\n")
 
-	params.input = code
+	params.code = code
+	params.language = vim.bo.filetype
+	params.style = config.assistant.style
+
+	return M.request(method, params, callback)
+end
+
+function M.request_on_cursor(method, params, callback)
+	params.language = vim.bo.filetype
+	params.style = config.assistant.style
 
 	return M.request(method, params, callback)
 end

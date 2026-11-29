@@ -22,7 +22,7 @@ class AnthropicLLM(base.BaseLLM):
         Send a request trough an asynchronous Anthropic API and returns the result.
         """
 
-        response = self.client.responses.create(
+        response = await self.client.responses.create(
             model=self.model,
             instructions=instructions,
             input=content,
