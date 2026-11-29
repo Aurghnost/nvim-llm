@@ -9,7 +9,7 @@ import asyncio
 import json
 import sys
 from collections.abc import Callable, Coroutine
-from typing import Any, TextIO
+from typing import TextIO
 
 from assistant import CodeAssistant
 from providers import base, llm_use, llm_pick
@@ -44,15 +44,19 @@ class Server:
     type AsyncHandler = Callable[
         [
             Server,
-            dict[str, Any]
+            dict[str, any]
         ],
-        Coroutine[Any, Any, dict[str, Any]]
+        Coroutine[any, any, dict[str, any]]
     ]
 
     def __init__(self, 
                  stream_in: TextIO, stream_out: TextIO, 
-                 provider="openai", model="local-model", 
-                 api_key="no-key-required", base_url="localhost:9931") -> None:
+                 provider=config.DEFAULT_PROVIDER_API, 
+                 model=config.DEFAULT_MODEL, 
+                 api_key=config.DEFAULT_API_KEY, 
+                 base_url=config.DEFAULT_BASE_URL,
+                 mcp_config_file=config.DEFAULT_MCP_CONFIG_FILE
+    ) -> None:
         self.stream_in = stream_in
         self.stream_out = stream_out
         self._methods : dict[str, AsyncHandler] = {
@@ -62,15 +66,19 @@ class Server:
             "doc": self.doc,
             "refacto": self.refacto,
             "complete": self.complete,
+            "chat": self.chat,
         }
         self._running = False
-        self._write_queue: asyncio.Queue[dict[str, Any] | object] = asyncio.Queue()
+        self._write_queue: asyncio.Queue[dict[str, any] | object] = asyncio.Queue()
         self._worker: asyncio.Task[None] | None = None
         
         self.provider = provider
         self.model = model
         self.api_key = api_key
         self.base_url = base_url
+        
+        with open(mcp_config_file, "r") as file:
+            self.mcp_config = json.load(file)
 
         self._assistant : CodeAssistant | None = None
         self._assistant_lock= asyncio.Lock()
@@ -87,7 +95,8 @@ class Server:
                             self.model, 
                             self.api_key, 
                             self.base_url
-                        )
+                        ),
+                        mcp_config=self.mcp_config
                     )
  
     def run(self) -> None:
@@ -96,7 +105,7 @@ class Server:
 
         log_stop()
 
-    async def send(self, response: dict[str, Any]) -> None:
+    async def send(self, response: dict[str, any]) -> None:
         """Queue a response for the single stdout writer."""
         if self._worker is None:
             raise RuntimeError("The stdout writer is not running")
@@ -178,7 +187,7 @@ class Server:
             if self._worker is not None:
                 await self._worker
 
-    async def handle_request(self, request: Any) -> dict[str, Any]:
+    async def handle_request(self, request: any) -> dict[str, any]:
         """Validate and dispatch one request."""
         if not isinstance(request, dict):
             return {
@@ -209,8 +218,8 @@ class Server:
     async def dispatch_method(
         self,
         method: str,
-        params: dict[str, Any],
-    ) -> dict[str, Any]:
+        params: dict[str, any],
+    ) -> dict[str, any]:
         """Dispatch a method by name."""
         try:
             method_proc:AsyncHandler = self._methods[method]
@@ -219,23 +228,23 @@ class Server:
 
         return await method_proc(params)
 
-    async def ping(self, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def ping(self, params: dict[str, any] | None = None) -> dict[str, any]:
         """Return a simple health-check response."""
 
         return {}
 
-    async def echo(self, params: dict[str, Any]) -> dict[str, Any]:
+    async def echo(self, params: dict[str, any]) -> dict[str, any]:
         """Return the request parameters as response"""
 
         return params
     
-    async def stop(self, params: dict[str, Any]) -> dict[str, Any]:
+    async def stop(self, params: dict[str, any]) -> dict[str, any]:
         """Stop the server."""
         self._running = False
         return {}
 
     @llm_use
-    async def doc(self, params: dict[str, Any]) -> dict[str, Any]:
+    async def doc(self, params: dict[str, any]) -> dict[str, any]:
         code = params.get("code", "")
         language = params.get("language", "python")
         style = params.get("style", "google")
@@ -251,7 +260,7 @@ class Server:
         }
 
     @llm_use
-    async def refacto(self, params: dict[str, Any]) -> dict[str, Any]:  
+    async def refacto(self, params: dict[str, any]) -> dict[str, any]:  
         code = params.get("code", "")
         language:str = params.get("language", "")
 
@@ -265,7 +274,7 @@ class Server:
         }
    
     @llm_use
-    async def complete(self, params: dict[str, Any]) -> dict[str, Any]:
+    async def complete(self, params: dict[str, any]) -> dict[str, any]:
         prefix = params.get("prefix", "")
         suffix = params.get("suffix", "")
         language:str = params.get("language", "")
@@ -280,11 +289,22 @@ class Server:
             "text": result
         }
 
+    @llm_use
+    async def chat(self, params: dict[str, any]) -> dict[str, any]:
+
+        instruction:str = params.get("text", "")
+
+        result = await self._assistant.execute(instruction)
+        return {
+            "text": result
+        }
+
 if __name__ == "__main__":
     provider = sys.argv[1] if len(sys.argv) > 1 else config.DEFAULT_PROVIDER_API
     model = sys.argv[2] if len(sys.argv) > 2 else config.DEFAULT_MODEL
     api_key = sys.argv[3] if len(sys.argv) > 3 else config.DEFAULT_API_KEY
     base_url = sys.argv[4] if len(sys.argv) > 4 else config.DEFAULT_BASE_URL
+    config_fil = sys.argv[5] if len(sys.argv) > 5 else config.DEFAULT_MCP_CONFIG_FILE
     Server(
         stream_in=sys.stdin, 
         stream_out=sys.stdout,

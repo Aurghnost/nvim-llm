@@ -9,7 +9,16 @@ class BaseLLM(ABC):
         self.base_url = base_url
 
     @abstractmethod
-    async def request(client, model:str, messages:list[dict[str, Any]]) -> dict[str, Any]:
+    async def request(self, instructions: str, content: str) -> str:
+        pass
+
+    @abstractmethod
+    async def agent_request(
+        self,
+        instructions: str,
+        messages: list,
+        tools: list,
+    ):
         pass
 
     @abstractmethod

@@ -34,7 +34,23 @@ class OpenAILLM(base.BaseLLM):
             raise RuntimeError("Model returned an empty string")
 
         return result
-    
+ 
+    async def agent_request(
+        self,
+        instructions: str,
+        messages: list,
+        tools: list,
+    ):
+
+        return await self.client.responses.create(
+            model=self.model,
+            instructions=instructions,
+            input=messages,
+            tools=tools,
+            tool_choice="auto",
+            parallel_tool_calls=False,
+        )
+
     def close(self):
         self.client.close()
 
