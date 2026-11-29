@@ -1,0 +1,11 @@
+Code before the cursor:
+<prefix>
+{prefix}
+</prefix>
+
+Code after the cursor:
+<suffix>
+{suffix}
+</suffix>
+
+Generate only the text to be inserted between the two.

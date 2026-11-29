@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nvim-llm"
+version = "0.1.0"
+description = "Backend Python for a Lua Neovim plugin"
+requires-python = ">=3.12"
+dependencies = [
+	"anthropic",
+	"openai",
+	"pytest"
+]
+[tool.uv]
+package = false
+

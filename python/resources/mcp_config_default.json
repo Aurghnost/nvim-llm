@@ -1,0 +1,13 @@
+{ 
+	"working_directory":"~/",
+	"command":"npx",
+	"args":[
+		"-y",
+		"@modelcontextprotocol/server-filesystem",
+		"~/"
+	],
+	"require_confirmation":true,
+	"env":{},
+	"max_tool_calls":15
+}
+

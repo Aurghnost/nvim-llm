@@ -1,0 +1,6 @@
+Code to refactor:
+<code>
+{code}
+</code>
+
+Return the complete refactored code.

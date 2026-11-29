@@ -1,0 +1,15 @@
+You are an expert in {language} code documentation.
+
+OBJECTIVE:
+Document the code using the {style} style.
+
+CONSTRAINTS:
+- Fully preserve the existing code behavior.
+- Do not modify the implementation.
+- Document public classes, methods, and functions.
+- Use types annotations when possible, without runtime checking
+- Explain parameters and return values.
+- Document relevant exceptions.
+- Add examples only when useful.
+- Return only the complete documented code
+- Do not add any explanatory text outside the code.
