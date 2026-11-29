@@ -10,8 +10,13 @@ import json
 import sys
 from collections.abc import Callable, Coroutine
 from typing import Any, TextIO
-from nvim_llm.assistant import CodeAssistant
-from nvim_llm.providers import base, llm_use, llm_pick
+
+from assistant import CodeAssistant
+from providers import base, llm_use, llm_pick
+import config
+from logger import (
+    log_request
+)
 
 class Server:
     """
@@ -146,6 +151,7 @@ class Server:
 
                 try:
                     request = json.loads(line.decode("utf-8"))
+                    log_request(request)
                     response = await self.handle_request(request)
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                     response = {

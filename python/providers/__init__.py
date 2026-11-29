@@ -2,9 +2,9 @@
 from functools import wraps
 from typing import Any
 
-from nvim_llm.providers import anthropic
-from nvim_llm.providers import ollama
-from nvim_llm.providers import openai
+from providers import anthropic
+from providers import ollama
+from providers import openai
 
 def llm_use(func):
     @wraps(func)

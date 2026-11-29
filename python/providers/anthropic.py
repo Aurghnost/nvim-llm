@@ -1,7 +1,6 @@
-
 import asyncio
 
-from nvim_llm.providers import base
+from providers import base
 from anthropic import AsyncAnthropic
 from typing import Any
 

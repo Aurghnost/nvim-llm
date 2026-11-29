@@ -1,6 +1,6 @@
 import asyncio
 
-from nvim_llm.providers import base
+from providers import base
 from openai import AsyncOpenAI
 from typing import Any
 

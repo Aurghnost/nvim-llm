@@ -1,6 +1,6 @@
 import os
-from nvim_llm.providers import base 
-from nvim_llm import format
+from providers import base 
+import format
 
 class CodeAssistant:
     """
