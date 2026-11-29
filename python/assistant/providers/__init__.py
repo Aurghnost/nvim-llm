@@ -1,10 +1,9 @@
-
 from functools import wraps
 from typing import Any
 
-from providers import anthropic
-from providers import ollama
-from providers import openai
+from assistant.providers import anthropic
+from assistant.providers import ollama
+from assistant.providers import openai
 
 def llm_use(func):
     @wraps(func)

@@ -1,5 +1,5 @@
 { 
-	"working_directory":"~/"
+	"working_directory":"~/",
 	"command":"npx",
 	"args":[
 		"-y",

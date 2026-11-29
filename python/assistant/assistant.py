@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
-import format
 import hashlib
 
-from mcp_manager import MCPManager
+from utils import format
+from assistant.mcp_manager import MCPManager
 
 class CodeAssistant:
     """

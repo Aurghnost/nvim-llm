@@ -11,10 +11,12 @@ import sys
 from collections.abc import Callable, Coroutine
 from typing import TextIO
 
-from assistant import CodeAssistant
-from providers import base, llm_use, llm_pick
 import config
-from logger import (
+
+from assistant.assistant import CodeAssistant
+from assistant.providers import base, llm_use, llm_pick
+
+from utils.logger import (
     log_stop,
     log_request,
     log_response
