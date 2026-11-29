@@ -5,6 +5,7 @@ Neovim plugin allowing to interact with code assistant through a Python backend 
 ## Prérequis
 - Neovim 0.9+
 - Python 3.12+
+- uv
 - `openai` and `anthropic` Python packages
 - `pytest` to run the tests
 
@@ -16,7 +17,15 @@ Neovim plugin allowing to interact with code assistant through a Python backend 
 	name = "nvim-llm",
 	config = function()
 		require("nvim-llm").setup({
+			uv = "uv",
 
+			api = {
+				provider = M.API.OPENAI,
+				model = "local-model",
+				api_key = "no-key-required",
+				base_url = "localhost:9931",
+			},
+			keymaps = { ping = "<leader>lp" },
 		})
 	end,
 }
@@ -34,13 +43,13 @@ Neovim plugin allowing to interact with code assistant through a Python backend 
 ## Running the backend only
 
 ```bash
-uv run -m python.nvim_llm.server
+uv run /python/server.py
 ```
 
 ## Running Python tests
 
 ```bash
-python -m pip install pytest
+uv pip install pytest
 pytest
 ```
 
