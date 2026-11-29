@@ -9,7 +9,7 @@ M.API = {
 
 -- Configuration par défaut
 M.defaults = {
-	python = "uv",
+	uv = "uv",
 
 	api = {
 		provider = M.API.OPENAI,

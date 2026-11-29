@@ -18,7 +18,7 @@ function M.register()
 		local config = require("nvim-llm.config").get()
 		local client = require("nvim-llm.core.client")
 
-		local ok, err = pcall(client.start)
+		local ok, err = pcall(client.start_backend)
 
 		if ok then
 			vim.notify(

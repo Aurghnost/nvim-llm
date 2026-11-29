@@ -12,9 +12,6 @@ dependencies = [
 	"openai",
 	"pytest"
 ]
+[tool.uv]
+package = false
 
-[tool.setuptools]
-package-dir = {"" = "python"}
-
-[tool.setuptools.packages.find]
-where = ["python"]
