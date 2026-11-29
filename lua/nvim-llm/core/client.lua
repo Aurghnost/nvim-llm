@@ -1,6 +1,6 @@
 local M = {}
 
-local uv = vim.uv or vim.loop
+-- local uv = vim.uv or vim.loop
 
 -- Déterminer automatiquement la racine du plugin.
 local config = require("nvim-llm.config").get()
@@ -10,7 +10,7 @@ local plugin_root = vim.fn.fnamemodify(lua_dir, ":h:h")
 local python_dir = plugin_root .. "/python"
 local backend = python_dir .. "/server.py"
 
-local venv_python = python_dir .. "/.venv/bin/python"
+-- local venv_python = python_dir .. "/.venv/bin/python"
 
 local python_job = nil
 local bootstrap_job = nil
@@ -66,11 +66,13 @@ local function handle_response(line)
 	pending[response.id] = nil
 
 	vim.schedule(function()
-		callback(response.ok, response.ok and response.result or response.error)
+		callback(response)
 	end)
 end
 
--- Gestion des données reçues sur stdout.
+--[[
+Traitement des données reçues du serveur sur stdout.
+--]]
 local function on_stdout(_, data, _)
 	if not data then
 		return
@@ -93,19 +95,6 @@ local function on_stdout(_, data, _)
 	end
 end
 
--- Gestion de stderr.
--- local function on_stderr(_, data, _)
--- 	if not data then
--- 		return
--- 	end
---
--- 	for _, line in ipairs(data) do
--- 		if line ~= "" then
--- 			notify(line, vim.log.levels.WARN)
--- 		end
--- 	end
--- end
-
 -- Envoyer les requêtes en attente.
 local function flush_queue()
 	local requests = queue
@@ -114,8 +103,7 @@ local function flush_queue()
 	for _, item in ipairs(requests) do
 		if not send_request(item.request) then
 			pending[item.request.id] = nil
-
-			item.callback(false, "Unable to write to Python stdin")
+			notify("Unable to write to Python stdin", vim.log.levels.ERROR)
 		end
 	end
 end
@@ -153,10 +141,8 @@ function M.start_backend()
 			python_job = nil
 			state = "stopped"
 
-			for id, callback in pairs(pending) do
+			for id, _ in pairs(pending) do
 				pending[id] = nil
-
-				callback(false, "Python process exited: " .. code)
 			end
 
 			if code ~= 0 then
@@ -241,7 +227,6 @@ local function bootstrap_environment()
 
 				for _, item in ipairs(requests) do
 					pending[item.request.id] = nil
-					item.callback(false, "UV synchronization failed")
 				end
 
 				return
@@ -279,7 +264,7 @@ function M.request(method, params, callback)
 	local request = {
 		id = next_id,
 		method = method,
-		params = params or {},
+		params = params or vim.empty_dict(),
 	}
 
 	pending[request.id] = callback
@@ -287,7 +272,7 @@ function M.request(method, params, callback)
 	if state == "running" then
 		if not send_request(request) then
 			pending[request.id] = nil
-			callback(false, "Unable to write to Python stdin")
+			notify("Unable to write to Python stdin", vim.log.levels.ERROR)
 		end
 
 		return request.id
@@ -313,7 +298,7 @@ function M.stop()
 	end
 
 	if python_job then
-		M.request("stop", {}, nil)
+		M.request("stop", nil, nil)
 		python_job = nil
 	end
 

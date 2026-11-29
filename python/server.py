@@ -15,8 +15,11 @@ from assistant import CodeAssistant
 from providers import base, llm_use, llm_pick
 import config
 from logger import (
-    log_request
+    log_stop,
+    log_request,
+    log_response
 )
+from response import *
 
 class Server:
     """
@@ -91,6 +94,8 @@ class Server:
         """Run the server"""
         asyncio.run(self.receive())
 
+        log_stop()
+
     async def send(self, response: dict[str, Any]) -> None:
         """Queue a response for the single stdout writer."""
         if self._worker is None:
@@ -116,8 +121,8 @@ class Server:
                 if item is self._STOP:
                     return
 
-                response = item
-                line = json.dumps(response, ensure_ascii=False)
+                response:Response = item
+                line = str(response)
 
                 # stdout writes can block; keep them off the event-loop thread.
                 await asyncio.to_thread(self._write_line, self.stream_out, line)
@@ -154,16 +159,14 @@ class Server:
                     log_request(request)
                     response = await self.handle_request(request)
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    response = {
-                        "id": None,
-                        "error": {"message": f"Invalid JSON input: {exc}"},
-                    }
-
+                    response = Response.error(
+                        None,
+                        f"Invalid JSON input: {exc}"
+                    )
+                log_response(response)
                 await self.send(response)
 
         finally:
-            self._running = False
-
             if transport is not None:
                 transport.close()
 
@@ -195,10 +198,13 @@ class Server:
                 raise ValueError("'params' must be a JSON object")
 
             result = await self.dispatch_method(method, params)
-            return {"id": request_id, "result": result}
-
+            response = Response.success(request_id, result)
         except Exception as exc:
-            return {"id": request_id, "error": {"message": str(exc)}}
+            response = Response.error(
+                request_id,
+                f"{exc}"
+            )
+        return response
 
     async def dispatch_method(
         self,
@@ -216,21 +222,17 @@ class Server:
     async def ping(self, params: dict[str, Any] | None = None) -> dict[str, Any]:
         """Return a simple health-check response."""
 
-        return {"status": "ok"}
+        return {}
 
     async def echo(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Return the text supplied in the request parameters."""
+        """Return the request parameters as response"""
 
-        text = params.get("text", "")
-        if not isinstance(text, str):
-            raise ValueError("'text' must be a string")
-
-        return {"status": "ok", "text": text}
+        return params
     
     async def stop(self, params: dict[str, Any]) -> dict[str, Any]:
         """Stop the server."""
         self._running = False
-        return {"status": "stopped"}
+        return {}
 
     @llm_use
     async def doc(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -245,7 +247,6 @@ class Server:
         )
 
         return {
-            "status": "ok",
             "text": result
         }
 
@@ -260,7 +261,6 @@ class Server:
         )
 
         return {
-            "status": "ok",
             "text": result
         }
    
@@ -277,15 +277,14 @@ class Server:
         )
 
         return {
-            "status": "ok",
             "text": result
         }
 
 if __name__ == "__main__":
-    provider = sys.argv[1] if len(sys.argv) > 1 else "openai"
-    model = sys.argv[2] if len(sys.argv) > 2 else "local-model"
-    api_key = sys.argv[3] if len(sys.argv) > 3 else "no-key-required"
-    base_url = sys.argv[4] if len(sys.argv) > 4 else "localhost:9931"
+    provider = sys.argv[1] if len(sys.argv) > 1 else config.DEFAULT_PROVIDER_API
+    model = sys.argv[2] if len(sys.argv) > 2 else config.DEFAULT_MODEL
+    api_key = sys.argv[3] if len(sys.argv) > 3 else config.DEFAULT_API_KEY
+    base_url = sys.argv[4] if len(sys.argv) > 4 else config.DEFAULT_BASE_URL
     Server(
         stream_in=sys.stdin, 
         stream_out=sys.stdout,
