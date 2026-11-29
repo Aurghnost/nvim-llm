@@ -10,12 +10,10 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 LOG_FILE = LOG_DIR / "requests.log"
 
-# Logger dédié
-logger = logging.getLogger("myplugin")
+logger = logging.getLogger("nvim_llm")
 
 logger.setLevel(logging.DEBUG)
 
-# Éviter les handlers en double
 if not logger.handlers:
 
     handler = logging.FileHandler(
@@ -32,21 +30,26 @@ if not logger.handlers:
 
     logger.addHandler(handler)
 
-    # Empêcher la propagation vers le logger racine
     logger.propagate = False
 
+    logger.info("STARTED")
+
+def log_stop():
+    """Log end of service"""
+    logger.info(
+        "STOPPED"
+    )
 
 def log_request(data):
-    """Enregistrer une requête JSON reçue."""
+    """Log received JSON request."""
 
     logger.info(
         "REQUEST: %s",
         data
     )
 
-
 def log_response(data):
-    """Enregistrer une réponse JSON envoyée."""
+    """Log sent JSON response."""
 
     logger.info(
         "RESPONSE: %s",
@@ -55,12 +58,7 @@ def log_response(data):
 
 
 def log_error(message):
-    """Enregistrer une erreur."""
+    """Log an error message."""
 
     logger.error(message)
 
-
-def log_exception(message):
-    """Enregistrer une exception avec sa traceback."""
-
-    logger.exception(message)
