@@ -1,9 +1,9 @@
 from functools import wraps
-from typing import Any, Optional
+from typing import Optional
 
-from assistant.providers import anthropic
-from assistant.providers import ollama
-from assistant.providers import openai
+from llm_providers import anthropic
+from llm_providers import ollama
+from llm_providers import openai
 
 def llm_use(func):
     """Decorator to ensure the LLM assistant is initialized before method execution.
@@ -18,7 +18,7 @@ def llm_use(func):
         None: This decorator does not raise exceptions.
     """
     @wraps(func)
-    async def wrapper(self, params: dict[str, Any]):
+    async def wrapper(self, params: dict[str, any]):
         await self._get_assistant()
         return await func(self, params)
     return wrapper

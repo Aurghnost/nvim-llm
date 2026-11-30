@@ -1,8 +1,8 @@
 import asyncio
 
-from assistant.providers import base
+from llm_providers import base
+from typing import Optional
 from anthropic import AsyncAnthropic
-from typing import Any, Optional
 
 class AnthropicLLM(base.BaseLLM):
     """

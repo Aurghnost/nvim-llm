@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib
 
 from utils import format
-from assistant.mcp_manager import MCPManager
+from mcp_manager.mcp_manager import MCPManager
 
 class CodeAssistant:
     """

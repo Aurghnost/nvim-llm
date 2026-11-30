@@ -1,8 +1,8 @@
 import asyncio
 
-from assistant.providers import base
+from llm_providers import base
+from typing import Optional
 from openai import AsyncOpenAI
-from typing import Any
 
 class OpenAILLM(base.BaseLLM):
     """
