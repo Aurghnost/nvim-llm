@@ -3,7 +3,6 @@ local M = {}
 local callbacks_generic = require("nvim-llm.callbacks.generic")
 local callbacks_replace = require("nvim-llm.callbacks.replace")
 local config = require("nvim-llm.config").get()
-local window = require("nvim-llm.window")
 
 local source = debug.getinfo(1, "S").source:sub(2)
 local lua_dir = vim.fn.fnamemodify(source, ":p:h:h")
@@ -12,6 +11,7 @@ local python_dir = plugin_root .. "/python"
 local backend = python_dir .. "/main.py"
 
 local client = require("nvim-llm.client." .. config.api.protocol):new({
+	protocol_version = config.api.protocol_version,
 	command = "uv",
 	args = {
 		"run",
@@ -20,10 +20,12 @@ local client = require("nvim-llm.client." .. config.api.protocol):new({
 	},
 })
 
+local window = require("nvim-llm.window"):new(client)
+
 function M.register()
 	vim.api.nvim_create_user_command("LLMStart", function()
 		client:start(nil)
-		window.open()
+		window:open()
 		vim.notify("Python backend started", vim.log.levels.INFO, { title = "nvim-llm" })
 	end, {
 		nargs = 0,
@@ -32,7 +34,7 @@ function M.register()
 
 	vim.api.nvim_create_user_command("LLMStop", function()
 		client:stop()
-		window.close()
+		window:close()
 		vim.notify("Python backend stopped", vim.log.levels.INFO, { title = "nvim-llm" })
 	end, {})
 

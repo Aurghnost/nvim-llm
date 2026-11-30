@@ -20,6 +20,7 @@ M.defaults = {
 
 	api = {
 		protocol = "simple",
+		protocol_version = "1",
 	},
 
 	assistant = {

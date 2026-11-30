@@ -41,9 +41,7 @@ function ACPClient:new(config)
 	return obj
 end
 
-function ACPClient:start(callback)
-	self.transport:start()
-
+function ACPClient:initialize(callback)
 	self.rpc:request("initialize", {
 		protocolVersion = self.config.protocol_version or 1,
 
@@ -55,7 +53,7 @@ function ACPClient:start(callback)
 		},
 
 		info = {
-			name = "codeassistant.nvim",
+			name = "CodeAssistant.nvim",
 			title = "CodeAssistant",
 			version = "0.1.0",
 		},
@@ -71,6 +69,11 @@ function ACPClient:start(callback)
 			callback(result)
 		end
 	end)
+end
+
+function ACPClient:start(callback)
+	self.transport:start()
+	self:initialize(callback)
 end
 
 function ACPClient:new_session(cwd, callback)

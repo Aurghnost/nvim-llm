@@ -22,12 +22,12 @@ local function selection_replacement(replacement_lines)
 	vim.api.nvim_buf_set_text(buf, start_row, start_col, end_row, end_col, replacement_lines)
 end
 
-function M.selection_replacement(response)
-	if callbacks_generic.error_handler(response) then
+function M.selection_replacement(result, error)
+	if error then
+		vim.notify("Backend error [code " .. error.code .. "]: " .. error.message, vim.log.levels.ERROR)
 		return
 	end
 
-	local result = response.result or {}
 	local replacement = result.text or result.status or vim.inspect(result)
 
 	local lines = vim.split(replacement, "\n", {
