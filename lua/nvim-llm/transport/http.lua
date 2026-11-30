@@ -1,0 +1,5 @@
+--[[ Not implemented yet
+-- Idea is to create subprocess agent server on remote system.
+-- Not necessarily useful.
+-- Priority is low
+--]]
