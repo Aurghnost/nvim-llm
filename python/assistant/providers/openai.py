@@ -14,7 +14,7 @@ class OpenAILLM(base.BaseLLM):
     def __init__(self, model:str, api_key:str = "no-key-required", base_url=""):
         super().__init__(model, api_key, base_url)
         self.client = AsyncOpenAI(
-            api_key=self.api_key,
+            api_key=os.environ.get("OPENAI_API_KEY") if api_key is None else api_key,
             base_url="http://127.0.0.1:9931/v1"
         )
     async def request(self, instructions: str, content: str) -> str:
@@ -41,6 +41,9 @@ class OpenAILLM(base.BaseLLM):
         messages: list,
         tools: list,
     ):
+        """
+        Send a request through an asynchronous OpenAI API with MCP tools and returns the result.
+        """
 
         return await self.client.responses.create(
             model=self.model,

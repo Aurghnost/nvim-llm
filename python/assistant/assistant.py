@@ -19,8 +19,20 @@ class CodeAssistant:
     def __init__(
         self,
         llm,
-        mcp_config:dict[str, any] = {},
+        mcp_config: dict[str, any] = {},
     ):
+        """Initialize the CodeAssistant with LLM and MCP configuration.
+
+        Args:
+            llm : providers.base.BaseLLM
+                The language model instance.
+            mcp_config: Configuration for the MCP manager. Contains:
+                - command: MCP command to use.
+                - args: Arguments for the MCP command.
+                - env: Environment variables for the MCP command.
+                - require_confirmation: Whether to require confirmation for operations.
+                - max_tool_calls: Maximum number of tool calls allowed.
+        """
         self.llm = llm
 
         self.mcp = MCPManager(
@@ -41,21 +53,27 @@ class CodeAssistant:
 
     async def start(self):
         """Initialize the MCP server."""
-
         if self._started:
             return
 
         await self.mcp.start()
         self._started = True
 
-
         self.tools = self.mcp.get_tools()
 
     async def execute(self, user_input: str) -> str:
         """
         Execute a user request using the LLM and MCP tools.
-        """
 
+        Args:
+            user_input: The input from the user.
+
+        Returns:
+            The response text from the LLM after processing.
+
+        Raises:
+            RuntimeError: If the MCP is not started before execution.
+        """
         if not self._started:
             await self.start()
 
@@ -96,7 +114,15 @@ class CodeAssistant:
 
     @staticmethod
     def _is_write_operation(name: str) -> bool:
+        """
+        Determine if an operation is a write operation.
 
+        Args:
+            name: The name of the operation.
+
+        Returns:
+            True if the operation is a write operation, False otherwise.
+        """
         write_operations = {
             "write_file",
             "edit_file",
@@ -108,7 +134,16 @@ class CodeAssistant:
 
     @staticmethod
     def _confirm(name: str, arguments: dict) -> bool:
+        """
+        Confirm an MCP operation with user input.
 
+        Args:
+            name: The name of the operation.
+            arguments: The arguments for the operation.
+
+        Returns:
+            True if the user confirms the operation, False otherwise.
+        """
         print(f"\nMCP operation: {name}")
         print(json.dumps(
             arguments,
@@ -130,7 +165,17 @@ class CodeAssistant:
         suffix: str = "",
         language: str = "python",
     ) -> str:
+        """
+        Generate code based on a prefix and suffix.
 
+        Args:
+            prefix: The prefix text for the code.
+            suffix: The suffix text for the code.
+            language: The programming language for the code.
+
+        Returns:
+            The generated code string.
+        """
         content = format.load_format(
             "complete_content.txt",
             prefix,
@@ -153,7 +198,17 @@ class CodeAssistant:
         language: str = "python",
         instructions_user: str = "",
     ) -> str:
+        """
+        Refactor code using the LLM and MCP tools.
 
+        Args:
+            code: The code to refactor.
+            language: The programming language for the code.
+            instructions_user: User-specific instructions for refactoring.
+
+        Returns:
+            The refactored code string.
+        """
         content = format.load_format(
             "refacto_content.txt",
             code=code,
@@ -179,7 +234,17 @@ class CodeAssistant:
         language: str = "python",
         style: str = "google",
     ) -> str:
+        """
+        Document code using the LLM and MCP tools.
 
+        Args:
+            code: The code to document.
+            language: The programming language for the code.
+            style: The documentation style (e.g., "google").
+
+        Returns:
+            The documented code string.
+        """
         content = format.load_format(
             "document_content.txt",
             code=code,
@@ -198,7 +263,6 @@ class CodeAssistant:
 
     async def close(self):
         """Release MCP and LLM resources."""
-
         if self._started:
             await self.mcp.close()
             self._started = False

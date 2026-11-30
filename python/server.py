@@ -1,5 +1,4 @@
-"""
-Asynchronous JSONL server.
+"""Asynchronous JSONL server.
 
 Reads one JSON request per line from stdin and writes one JSON response
 per line to stdout. All stdout writes are serialized by a single queue worker.
@@ -21,27 +20,40 @@ from utils.logger import (
     log_request,
     log_response
 )
-from response import *
+from response import Response
 
 class Server:
     """
-    Server processing JSONL requests. and serialize responses to stdout.
+    Asynchronous JSONL server handling requests and responses.
 
-    All requests are handled by coroutines and responses to stdout are also concurrent.
+    Processes JSONL input from stdin and outputs JSON responses to stdout.
+    Responses are serialized by a single queue worker to ensure concurrency.
 
     Attributes
-    ---------- 
+    ----------
     stream_in : TextIO
-        Input stream file, from which the server read it's requests
+        Input stream file, from which the server reads requests
     stream_out : TextIO
-        Output stream file, to which the server write it's requests's responses
+        Output stream file, to which the server writes responses
     _running : bool
         Flag indicating if the server is running
     _methods : dict[str, AsyncHandler]
-        Associates to each method it's actual concrete handler
+        Associates to each method its actual handler
+    _write_queue : asyncio.Queue
+        Queue for serializing responses to stdout
+    _worker : asyncio.Task[None]
+        Task for writing responses to stdout
+
+
+    Note
+    ----
+
+    All methods using a LLM are decorated with @llm_use
+    to Initialize the LLM connection lazily the first time
+    a such decorated method is called
     """
 
-    _STOP = object() # special object indicating the end of the writer queue
+    _STOP = object()  # Special object indicating the end of the writer queue
 
     type AsyncHandler = Callable[
         [
@@ -51,17 +63,38 @@ class Server:
         Coroutine[any, any, dict[str, any]]
     ]
 
-    def __init__(self, 
-                 stream_in: TextIO, stream_out: TextIO, 
-                 provider=config.DEFAULT_PROVIDER_API, 
-                 model=config.DEFAULT_MODEL, 
-                 api_key=config.DEFAULT_API_KEY, 
-                 base_url=config.DEFAULT_BASE_URL,
-                 mcp_config_file=config.DEFAULT_MCP_CONFIG_FILE
+    def __init__(
+        self, 
+        stream_in: TextIO, stream_out: TextIO, 
+        provider=config.DEFAULT_PROVIDER_API, 
+        model=config.DEFAULT_MODEL, 
+        api_key=config.DEFAULT_API_KEY, 
+        base_url=config.DEFAULT_BASE_URL,
+        mcp_config_file=config.DEFAULT_MCP_CONFIG_FILE
     ) -> None:
+        """
+        Initialize the server with input and output streams.
+
+        Parameters
+        ----------
+        stream_in : TextIO
+            Input stream for JSONL requests
+        stream_out : TextIO
+            Output stream for JSON responses
+        provider : str, optional
+            Provider API for LLM (default: config.DEFAULT_PROVIDER_API)
+        model : str, optional
+            Model name for LLM (default: config.DEFAULT_MODEL)
+        api_key : str, optional
+            API key for LLM (default: config.DEFAULT_API_KEY)
+        base_url : str, optional
+            Base URL for LLM (default: config.DEFAULT_BASE_URL)
+        mcp_config_file : str, optional
+            Path to MCP configuration file (default: config.DEFAULT_MCP_CONFIG_FILE)
+        """
         self.stream_in = stream_in
         self.stream_out = stream_out
-        self._methods : dict[str, AsyncHandler] = {
+        self._methods: dict[str, AsyncHandler] = {
             "ping": self.ping,
             "echo": self.echo,
             "stop": self.stop,
@@ -73,21 +106,27 @@ class Server:
         self._running = False
         self._write_queue: asyncio.Queue[dict[str, any] | object] = asyncio.Queue()
         self._worker: asyncio.Task[None] | None = None
-        
+
         self.provider = provider
         self.model = model
         self.api_key = api_key
         self.base_url = base_url
-        
+
         with open(mcp_config_file, "r") as file:
             self.mcp_config = json.load(file)
 
-        self._assistant : CodeAssistant | None = None
-        self._assistant_lock= asyncio.Lock()
+        self._assistant: CodeAssistant | None = None
+        self._assistant_lock = asyncio.Lock()
 
-    async def _get_assistant(self):
-        """Initialize the LLM lazily, only once per server instance."""
+    async def _get_assistant(self) -> CodeAssistant:
+        """
+        Initialize the LLM lazily, only once per server instance.
 
+        Returns
+        -------
+        CodeAssistant
+            Initialized LLM assistant
+        """
         if self._assistant is None:
             async with self._assistant_lock:
                 if self._assistant is None:
@@ -100,15 +139,25 @@ class Server:
                         ),
                         mcp_config=self.mcp_config
                     )
- 
+        return self._assistant
+
     def run(self) -> None:
-        """Run the server"""
+        """
+        Start the server.
+        """
         asyncio.run(self.receive())
 
         log_stop()
 
     async def send(self, response: dict[str, any]) -> None:
-        """Queue a response for the single stdout writer."""
+        """
+        Queue a response for the single stdout writer.
+
+        Parameters
+        ----------
+        response : dict[str, any]
+            JSON response to be sent to stdout
+        """
         if self._worker is None:
             raise RuntimeError("The stdout writer is not running")
 
@@ -120,19 +169,32 @@ class Server:
 
     @staticmethod
     def _write_line(stream_out: TextIO, line: str) -> None:
-        """Write and flush one complete JSONL record."""
+        """
+        Write and flush one complete JSONL record.
+
+        Parameters
+        ----------
+        stream_out : TextIO
+            Output stream for JSONL records
+        line : str
+            JSONL line to write
+        """
         stream_out.write(line + "\n")
         stream_out.flush()
 
     async def writer_worker(self) -> None:
-        """Write queued responses sequentially."""
+        """
+        Write queued responses sequentially.
+
+        This worker handles the serialization of responses to stdout.
+        """
         while True:
             item = await self._write_queue.get()
             try:
                 if item is self._STOP:
                     return
 
-                response:Response = item
+                response: Response = item
                 line = str(response)
 
                 # stdout writes can block; keep them off the event-loop thread.
@@ -141,13 +203,18 @@ class Server:
                 self._write_queue.task_done()
 
     async def receive(self) -> None:
-        """Read JSONL requests from the input stream file and enqueue their responses."""
-
+        """
+        Read JSONL requests from the input stream and enqueue their responses.
+        """
         loop = asyncio.get_running_loop()
         reader = asyncio.StreamReader()
         protocol = asyncio.StreamReaderProtocol(reader)
 
-        transport = None
+        transport, _ = await loop.connect_read_pipe(
+            lambda: protocol,
+            self.stream_in
+        )
+
         self._running = True
         self._worker = asyncio.create_task(
             self.writer_worker(),
@@ -155,11 +222,6 @@ class Server:
         )
 
         try:
-            transport, _ = await loop.connect_read_pipe(
-                lambda: protocol,
-                self.stream_in,
-            )
-
             while self._running:
                 line = await reader.readline()
                 if not line:  # EOF
@@ -176,7 +238,6 @@ class Server:
                     )
                 log_response(response)
                 await self.send(response)
-
         finally:
             if transport is not None:
                 transport.close()
@@ -190,7 +251,19 @@ class Server:
                 await self._worker
 
     async def handle_request(self, request: any) -> dict[str, any]:
-        """Validate and dispatch one request."""
+        """
+        Validate and dispatch one request.
+
+        Parameters
+        ----------
+        request : any
+            JSON request to process
+
+        Returns
+        -------
+        dict[str, any]
+            Response to send back
+        """
         if not isinstance(request, dict):
             return {
                 "id": None,
@@ -222,31 +295,82 @@ class Server:
         method: str,
         params: dict[str, any],
     ) -> dict[str, any]:
-        """Dispatch a method by name."""
+        """
+        Dispatch a method by name.
+
+        Parameters
+        ----------
+        method : str
+            Method name to dispatch
+        params : dict[str, any]
+            Parameters for the method
+
+        Returns
+        -------
+        dict[str, any]
+            Result of the method call
+        """
         try:
-            method_proc:AsyncHandler = self._methods[method]
+            method_proc: AsyncHandler = self._methods[method]
         except KeyError:
             raise ValueError(f"Unknown method: {method}") from None
 
         return await method_proc(params)
 
-    async def ping(self, params: dict[str, any] | None = None) -> dict[str, any]:
-        """Return a simple health-check response."""
+    async def ping(self, _: dict[str, any] | None = None) -> dict[str, any]:
+        """
+        Return a simple health-check response.
 
+        Returns
+        -------
+        dict[str, any]
+            Health-check response
+        """
         return {}
 
     async def echo(self, params: dict[str, any]) -> dict[str, any]:
-        """Return the request parameters as response"""
+        """
+        Return the request parameters as response.
 
+        Parameters
+        ----------
+        params : dict[str, any]
+            Request parameters
+
+        Returns
+        -------
+        dict[str, any]
+            Same as the input parameters
+        """
         return params
-    
-    async def stop(self, params: dict[str, any]) -> dict[str, any]:
-        """Stop the server."""
+
+    async def stop(self, _: dict[str, any]) -> dict[str, any]:
+        """
+        Stop the server.
+
+        Returns
+        -------
+        dict[str, any]
+            Stop response
+        """
         self._running = False
         return {}
 
     @llm_use
     async def doc(self, params: dict[str, any]) -> dict[str, any]:
+        """
+        Document code with specified language and style.
+
+        Parameters
+        ----------
+        params : dict[str, any]
+            Code, language, and style parameters
+
+        Returns
+        -------
+        dict[str, any]
+            Documented code
+        """
         code = params.get("code", "")
         language = params.get("language", "python")
         style = params.get("style", "google")
@@ -262,25 +386,51 @@ class Server:
         }
 
     @llm_use
-    async def refacto(self, params: dict[str, any]) -> dict[str, any]:  
+    async def refacto(self, params: dict[str, any]) -> dict[str, any]:
+        """
+        Refactor code with specified language.
+
+        Parameters
+        ----------
+        params : dict[str, any]
+            Code and language parameters
+
+        Returns
+        -------
+        dict[str, any]
+            Refactored code
+        """
         code = params.get("code", "")
-        language:str = params.get("language", "")
+        language: str = params.get("language", "")
 
         result = await self._assistant.refactor_code(
             code,
-            language,
+            language
         )
 
         return {
             "text": result
         }
-   
+
     @llm_use
     async def complete(self, params: dict[str, any]) -> dict[str, any]:
+        """
+        Complete code with prefix and suffix.
+
+        Parameters
+        ----------
+        params : dict[str, any]
+            Prefix, suffix, and language parameters
+
+        Returns
+        -------
+        dict[str, any]
+            Completed code
+        """
         prefix = params.get("prefix", "")
         suffix = params.get("suffix", "")
-        language:str = params.get("language", "")
-        
+        language: str = params.get("language", "")
+
         result = await self._assistant.complete_code(
             prefix,
             suffix,
@@ -293,8 +443,20 @@ class Server:
 
     @llm_use
     async def chat(self, params: dict[str, any]) -> dict[str, any]:
+        """
+        Execute a text instruction.
 
-        instruction:str = params.get("text", "")
+        Parameters
+        ----------
+        params : dict[str, any]
+            Text instruction
+
+        Returns
+        -------
+        dict[str, any]
+            Result of the execution
+        """
+        instruction: str = params.get("text", "")
 
         result = await self._assistant.execute(instruction)
         return {
@@ -302,16 +464,24 @@ class Server:
         }
 
 if __name__ == "__main__":
+    """
+    Main entry point for the server.
+
+    Parses command-line arguments for provider, model, API key, base URL,
+    and MCP configuration file. Initializes and runs the server.
+    """
     provider = sys.argv[1] if len(sys.argv) > 1 else config.DEFAULT_PROVIDER_API
     model = sys.argv[2] if len(sys.argv) > 2 else config.DEFAULT_MODEL
     api_key = sys.argv[3] if len(sys.argv) > 3 else config.DEFAULT_API_KEY
     base_url = sys.argv[4] if len(sys.argv) > 4 else config.DEFAULT_BASE_URL
-    config_fil = sys.argv[5] if len(sys.argv) > 5 else config.DEFAULT_MCP_CONFIG_FILE
+    mcp_config_file = sys.argv[5] if len(sys.argv) > 5 else config.DEFAULT_MCP_CONFIG_FILE
+
     Server(
         stream_in=sys.stdin, 
         stream_out=sys.stdout,
         provider=provider,
         model=model,
         api_key=api_key,
-        base_url=base_url
+        base_url=base_url,
+        mcp_config_file=mcp_config_file
     ).run()

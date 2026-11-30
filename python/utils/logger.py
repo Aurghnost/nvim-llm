@@ -1,64 +1,63 @@
 import logging
 from pathlib import Path
 
-# Dossier du backend Python
 BASE_DIR = Path(__file__).resolve().parent
 
-# Dossier des logs
 LOG_DIR = BASE_DIR / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 LOG_FILE = LOG_DIR / "requests.log"
 
-logger = logging.getLogger("nvim_llm")
+# The logger is global and set 
+# at server launch :
 
+logger = logging.getLogger("nvim_llm")
 logger.setLevel(logging.DEBUG)
 
 if not logger.handlers:
-
     handler = logging.FileHandler(
         LOG_FILE,
         encoding="utf-8"
     )
-
     formatter = logging.Formatter(
         fmt="%(asctime)s | %(levelname)s | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S"
     )
-
     handler.setFormatter(formatter)
-
     logger.addHandler(handler)
-
     logger.propagate = False
-
     logger.info("STARTED")
 
 def log_stop():
-    """Log end of service"""
-    logger.info(
-        "STOPPED"
-    )
+    """Log end of service
 
-def log_request(data):
-    """Log received JSON request."""
+    Logs the termination of the service.
+    """
+    logger.info("STOPPED")
 
-    logger.info(
-        "REQUEST: %s",
-        data
-    )
+def log_request(data:dict[str, any]):
+    """Log received JSON request
 
-def log_response(data):
-    """Log sent JSON response."""
+    Args:
+        data (dict): The JSON data received.
 
-    logger.info(
-        "RESPONSE: %s",
-        data
-    )
+    """
+    logger.info("REQUEST: %s", data)
 
+def log_response(data:dict[str, any]):
+    """Log sent JSON response
 
-def log_error(message):
-    """Log an error message."""
+    Args:
+        data (dict): The JSON data sent.
 
+    """
+    logger.info("RESPONSE: %s", data)
+
+def log_error(message:str):
+    """Log an error message
+
+    Args:
+        message (str): The error message to log.
+
+    """
     logger.error(message)
-

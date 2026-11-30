@@ -1,8 +1,10 @@
 from pathlib import Path
 
-# Default model values
+# global path values
 RESSOURCES_DIR = Path(__file__).parent / "resources"
 PROMPTS_DIR = RESSOURCES_DIR / "prompts"
+
+# Default model values
 DEFAULT_PROVIDER_API = "openai"
 DEFAULT_MODEL = "local-model"
 DEFAULT_API_KEY = "no-key-required"

@@ -10,7 +10,9 @@ requires-python = ">=3.12"
 dependencies = [
 	"anthropic",
 	"openai",
-	"pytest"
+	"pytest",
+	"mcp",
+	"agent-client-protocol"
 ]
 [tool.uv]
 package = false
