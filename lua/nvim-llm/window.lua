@@ -9,7 +9,7 @@ local state = {
 	response = "",
 }
 
-local client = require("nvim-llm.client")
+local client = require("nvim-llm.client.abstract")
 local callbacks_generic = require("nvim-llm.callbacks.generic")
 local config = require("nvim-llm.config").get()
 

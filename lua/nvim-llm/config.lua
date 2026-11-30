@@ -11,11 +11,15 @@ M.API = {
 M.defaults = {
 	uv = "uv",
 
-	api = {
+	llm = {
 		provider = M.API.OPENAI,
 		model = "local-model",
 		api_key = "no-key-required",
 		base_url = "localhost:9931",
+	},
+
+	api = {
+		protocol = "simple",
 	},
 
 	assistant = {
@@ -39,15 +43,15 @@ function M.setup(user_options)
 	local valid_provider = false
 
 	for _, provider in pairs(M.API) do
-		if options.api.provider == provider then
+		if options.llm.provider == provider then
 			valid_provider = true
 			break
 		end
 	end
 
-	assert(valid_provider, "Invalid API provider: " .. tostring(options.api.provider))
+	assert(valid_provider, "Invalid API provider: " .. tostring(options.llm.provider))
 
-	assert(type(options.api.model) == "string" and options.api.model ~= "", "Model name must be specified")
+	assert(type(options.llm.model) == "string" and options.llm.model ~= "", "Model name must be specified")
 end
 
 function M.get()
